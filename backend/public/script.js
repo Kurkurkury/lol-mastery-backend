@@ -491,9 +491,10 @@ function renderAggregateResult(data) {
   if (!data) return;
 
   const wrap = document.createElement("div");
-  wrap.innerHTML = `<strong>${data.championName}</strong>: ${data.totalPoints.toLocaleString(
+  const partial = data.accounts.some((account) => account.error);
+  wrap.textContent = `${data.championName}: ${data.totalPoints.toLocaleString(
     "de-CH"
-  )} Gesamtpunkte`;
+  )} ${partial ? "Punkte aus erfolgreichen Abrufen" : "Gesamtpunkte"}`;
 
   const table = document.createElement("table");
   const head = document.createElement("thead");
@@ -512,12 +513,13 @@ function renderAggregateResult(data) {
     .sort((a, b) => (b.points || 0) - (a.points || 0))
     .forEach((r) => {
       const row = document.createElement("tr");
-      row.innerHTML = `
-        <td>${r.name || "-"}</td>
-        <td>${(r.region || "-").toUpperCase()}</td>
-        <td>${(r.points || 0).toLocaleString("de-CH")}</td>
-        <td>${r.level != null ? r.level : "-"}</td>
-      `;
+      const cells = [
+        r.name || "-",
+        (r.region || "-").toUpperCase(),
+        r.error ? "Abruf fehlgeschlagen" : (r.points || 0).toLocaleString("de-CH"),
+        r.error ? "–" : (r.level ?? "–"),
+      ];
+      for (const value of cells) row.insertCell().textContent = value;
       body.appendChild(row);
     });
 
@@ -572,7 +574,11 @@ async function handleAggregate() {
 
     if (!res.ok) throw new Error(`Fehler bei API (${res.status})`);
     const data = await res.json();
-    aggregateStatusEl.textContent = "Daten geladen.";
+    const failed = data.accounts.filter((account) => account.error).length;
+    if (failed === accounts.length) throw new Error("Abruf für alle Accounts fehlgeschlagen.");
+    aggregateStatusEl.textContent = failed
+      ? `Teilweise geladen. Fehlgeschlagene Accounts: ${failed} von ${accounts.length}.`
+      : "Daten geladen.";
     renderAggregateResult(data);
   } catch (e) {
     aggregateStatusEl.textContent = e.message || "Fehler.";
@@ -675,7 +681,11 @@ async function handleOverallAggregate() {
 
     if (!res.ok) throw new Error(`Fehler bei API (${res.status})`);
     const data = await res.json();
-    overallStatusEl.textContent = "Gesamtübersicht geladen.";
+    const failed = data.failedAccounts || 0;
+    if (failed === accounts.length) throw new Error("Abruf für alle Accounts fehlgeschlagen.");
+    overallStatusEl.textContent = failed
+      ? `Teilweise geladen. Fehlgeschlagene Accounts: ${failed} von ${accounts.length}.`
+      : "Gesamtübersicht geladen.";
     renderOverallResult(data);
   } catch (e) {
     overallStatusEl.textContent = e.message || "Fehler.";

@@ -324,6 +324,7 @@ app.post("/api/mastery/overall", async (req, res) => {
 
   // LIVE
   try {
+    let failedAccounts = 0;
     const totals = new Map(); // championId -> totalPoints
 
     for (const acc of accounts) {
@@ -334,6 +335,7 @@ app.post("/api/mastery/overall", async (req, res) => {
         console.warn(
           `[/api/mastery/overall] Überspringe Account mit ungültigem Format: "${full}"`
         );
+        failedAccounts++;
         continue;
       }
 
@@ -357,6 +359,7 @@ app.post("/api/mastery/overall", async (req, res) => {
           `[/api/mastery/overall] Fehler bei Account ${full} (${region}):`,
           innerErr.message
         );
+        failedAccounts++;
         continue;
       }
     }
@@ -368,7 +371,7 @@ app.post("/api/mastery/overall", async (req, res) => {
       }))
       .sort((a, b) => b.totalPoints - a.totalPoints);
 
-    return res.json({ champions });
+    return res.json({ champions, failedAccounts });
   } catch (err) {
     console.error("[/api/mastery/overall] Fehler:", err.message);
     return res
